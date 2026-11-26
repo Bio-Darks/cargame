@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#080d19"/>
+      <stop offset="1" stop-color="#1b1320"/>
+    </linearGradient>
+    <linearGradient id="cab" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffd95c"/>
+      <stop offset="0.65" stop-color="#ffbe2e"/>
+      <stop offset="1" stop-color="#e8990f"/>
+    </linearGradient>
+    <radialGradient id="lamp" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ffe9ae" stop-opacity="0.9"/>
+      <stop offset="1" stop-color="#ffe9ae" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="512" height="512" rx="100" fill="url(#bg)"/>
+
+  <!-- Moon and city glow -->
+  <circle cx="402" cy="108" r="44" fill="#ffe9b8" opacity="0.92"/>
+  <circle cx="402" cy="108" r="90" fill="url(#lamp)" opacity="0.45"/>
+  <rect x="0" y="300" width="512" height="120" fill="#2ad4ff" opacity="0.05"/>
+
+  <!-- Rain -->
+  <g stroke="#a9c9ff" stroke-width="3" stroke-linecap="round" opacity="0.25">
+    <line x1="82" y1="54" x2="70" y2="118"/>
+    <line x1="136" y1="32" x2="126" y2="86"/>
+    <line x1="316" y1="44" x2="306" y2="104"/>
+    <line x1="456" y1="60" x2="446" y2="120"/>
+    <line x1="70" y1="168" x2="60" y2="216"/>
+    <line x1="448" y1="188" x2="440" y2="230"/>
+  </g>
+
+  <!-- Wet road reflection -->
+  <ellipse cx="256" cy="422" rx="196" ry="26" fill="#ffb52a" opacity="0.13"/>
+
+  <!-- Taxi body -->
+  <path d="M74 302 q5 -30 34 -34 h292 q29 4 34 34 l10 38 q3 28 -24 30 h-332 q-27 -2 -24 -30 z" fill="url(#cab)"/>
+  <path d="M88 306 q4 -22 26 -24 h292 q22 2 26 24 l4 12 h-352 z" fill="#eaa216" opacity="0.5"/>
+
+  <!-- Roof and cabin -->
+  <path d="M156 278 q10 -62 56 -68 h88 q46 6 56 68 z" fill="#121a28"/>
+  <path d="M176 268 q10 -44 40 -48 h34 l-4 48 z" fill="#2a4d70"/>
+  <path d="M260 220 h34 q30 4 40 48 h-78 z" fill="#2a4d70"/>
+  <rect x="214" y="192" width="84" height="28" rx="8" fill="#ffcf3c"/>
+  <rect x="222" y="199" width="68" height="14" rx="4" fill="#332200"/>
+  <rect x="156" y="276" width="200" height="6" rx="3" fill="#0c1119"/>
+
+  <!-- Bumpers, lights, trim -->
+  <rect x="64" y="318" width="26" height="46" rx="10" fill="#1a1e27"/>
+  <rect x="422" y="318" width="26" height="46" rx="10" fill="#1a1e27"/>
+  <rect x="420" y="308" width="24" height="16" rx="6" fill="#fff5cf"/>
+  <rect x="66" y="308" width="20" height="16" rx="6" fill="#ff5a3c"/>
+  <rect x="118" y="300" width="276" height="7" rx="3.5" fill="#151a22" opacity="0.85"/>
+
+  <!-- Wheels -->
+  <circle cx="158" cy="362" r="46" fill="#080b11"/>
+  <circle cx="158" cy="362" r="21" fill="#8e98aa"/>
+  <circle cx="158" cy="362" r="8" fill="#3b4454"/>
+  <circle cx="356" cy="362" r="46" fill="#080b11"/>
+  <circle cx="356" cy="362" r="21" fill="#8e98aa"/>
+  <circle cx="356" cy="362" r="8" fill="#3b4454"/>
+
+  <!-- Checker band -->
+  <g fill="#10141c" opacity="0.9">
+    <rect x="112" y="288" width="18" height="12"/>
+    <rect x="148" y="288" width="18" height="12"/>
+    <rect x="184" y="288" width="18" height="12"/>
+    <rect x="220" y="288" width="18" height="12"/>
+    <rect x="256" y="288" width="18" height="12"/>
+    <rect x="292" y="288" width="18" height="12"/>
+    <rect x="328" y="288" width="18" height="12"/>
+    <rect x="364" y="288" width="18" height="12"/>
+  </g>
+</svg>

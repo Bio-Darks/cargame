@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="EconomyProfile" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/data/economy_profile.gd" id="1_profile"]
+
+[resource]
+script = ExtResource("1_profile")
+base_fare = 4.0
+per_meter = 0.022
+expected_speed = 9.0
+expected_padding = 4.5
+tip_rate = 0.55
+max_tip = 9.0
+crash_penalty = 1.5
+min_fare = 2.0
+shift_duration = 240.0
+waiting_count = 3
+pickup_radius = 9.5
+dropoff_radius_extra = 1.5
+pickup_speed = 1.8
