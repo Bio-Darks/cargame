@@ -3,16 +3,11 @@ extends Node3D
 ## exposes the next manoeuvre for the HUD/minimap.
 
 const RoutePlanner := preload("res://src/navigation/route_planner.gd")
-const RouteLine := preload("res://src/navigation/route_line.gd")
-
-const AMBER := Color(1.0, 0.62, 0.16)
-const CYAN := Color(0.18, 0.9, 1.0)
 
 var taxi: Node3D
 var fares
 
 var planner
-var line
 var route := PackedVector3Array()
 var next_instruction := ""
 var route_remaining := 0.0
@@ -27,14 +22,11 @@ func setup(taxi_ref: Node3D, fares_ref) -> void:
 	taxi = taxi_ref
 	fares = fares_ref
 	planner = RoutePlanner.new()
-	line = RouteLine.new()
-	line.name = "RouteLine"
-	add_child(line)
 	_last_taxi = taxi.global_position
 
 
 func _process(delta: float) -> void:
-	if taxi == null or not is_instance_valid(taxi) or fares == null or line == null:
+	if taxi == null or not is_instance_valid(taxi) or fares == null:
 		return
 	_timer -= delta
 
@@ -42,7 +34,6 @@ func _process(delta: float) -> void:
 	if objective.is_empty():
 		if route.size() > 0:
 			route.clear()
-			line.set_route(route)
 		next_instruction = ""
 		route_remaining = 0.0
 		return
@@ -52,7 +43,6 @@ func _process(delta: float) -> void:
 	if not bool(objective.get("route", true)):
 		if route.size() > 0:
 			route.clear()
-			line.set_route(route)
 		next_instruction = str(objective.get("gps", "PASAJERO A BORDO"))
 		route_remaining = 0.0
 		return
@@ -65,9 +55,8 @@ func _process(delta: float) -> void:
 		_kind = kind
 		_last_taxi = taxi.global_position
 		_timer = 1.1
-		route = planner.find_route(taxi.global_position, target)
-		line.set_route(route)
-		line.set_color(CYAN if kind == "dropoff" else AMBER)
+		var heading := -taxi.global_transform.basis.z
+		route = planner.find_route(taxi.global_position, target, heading)
 		if "--gpsdebug" in OS.get_cmdline_user_args():
 			print("GPS kind=", kind, " target=", target, " points=", route.size(),
 				" length=", snappedf(_route_length(), 0.1), " instr=", next_instruction)
@@ -132,8 +121,6 @@ func _update_instructions() -> void:
 		return
 
 	var side := "DERECHA" if turn_angle > 0.0 else "IZQUIERDA"
-	if absf(turn_angle) > 2.7:
-		side = "VUELTA"
 	if turn_distance < 7.0:
 		next_instruction = "GIRA A LA %s AHORA" % side
 	else:

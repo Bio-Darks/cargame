@@ -20,7 +20,6 @@ En móvil: desliza el volante y mantén los pedales.
 | Girar | Volante (abajo izquierda) | `A` / `D` o flechas |
 | Acelerar | **GAS** (abajo derecha) | `W` / flecha arriba |
 | Frenar / atrás | **FRENO** | `S` / flecha abajo |
-| Derrapar | **P / DRIFT** | `Espacio` |
 | Recoger pasajero | Detenerse junto a la baliza ámbar | — |
 | Terminar carrera | Detenerse en la baliza cian | — |
 
@@ -34,8 +33,10 @@ En móvil: desliza el volante y mantén los pedales.
   GPS apuntan al más cercano.
 - Hay que **detenerse junto al pasajero**: camina hasta la puerta, sube y
   entonces empieza la tarifa.
-- La ruta GPS se dibuja sobre la calzada y el HUD indica el próximo giro
-  (“GIRA A LA DERECHA EN 40 m”). El destino aparece con nombre real.
+- La ruta GPS se muestra en el **minimapa** y el HUD indica el próximo giro
+  (“GIRA A LA DERECHA EN 40 m”). Si circulas en sentido contrario, el GPS
+  recalcula la ruta completa rodeando la manzana en lugar de ordenarte un giro
+  en la misma calle. El destino aparece con nombre real.
 - Al llegar, hay que detenerse: el pasajero baja, camina a la acera y se cobra
   la carrera.
 - La tarifa es `base + distancia + propina por rapidez − golpes`. Los golpes
@@ -46,13 +47,12 @@ En móvil: desliza el volante y mantén los pedales.
 ## Conducción
 
 El controlador (`src/vehicles/taxi_controller.gd`) usa un modelo longitudinal
-con curva de motor, frenada, resistencia y una capa lateral de agarre:
+con curva de motor, frenada, resistencia y corrección lateral de alta adherencia:
 - **Arranque y frenada progresivos**, con marchas simuladas para el sonido.
-- **Derrape real**: el volante gira el coche, la inercia genera deslizamiento
-  lateral y el freno de mano (P/DRIFT/Espacio) baja el agarre del eje trasero.
+- **Agarre estable**: el coche no derrapa de forma artificial; la dirección
+  responde con la velocidad y recupera la trazada sola.
 - **Choques con normal de impacto**: rebote, pérdida de velocidad, daño,
   chispas, sacudida de cámara y penalización solo en golpes fuertes.
-- **Audio de derrape** sintetizado y humo de neumático al deslizar.
 
 ## Arquitectura
 
@@ -62,14 +62,14 @@ src/
   gameplay/       economy.gd, shift_manager.gd, fare_service.gd
   world/          city_builder.gd, city_layout.gd, vegetation_builder.gd,
                   street_furniture.gd, pedestrian_ambience.gd
-  navigation/     route_planner.gd (A* sobre la rejilla), route_line.gd,
-                  gps_director.gd (ruta, giros y minimapa)
+  navigation/     route_planner.gd (A* sobre la rejilla), gps_director.gd
+                  (ruta, giros y minimapa)
   vehicles/       taxi_controller.gd, taxi_visuals.gd, traffic_manager.gd, traffic_car.gd
   actors/         passenger.gd, pedestrian_style.gd, destination_marker.gd
   ui/             hud.gd (HUD, menú, resumen y controles táctiles), minimap.gd
-  audio/          audio_director.gd (motor, derrape, lluvia y SFX sintetizados)
+  audio/          audio_director.gd (motor, lluvia y SFX sintetizados)
   gfx/            asset_registry, material_library, vehicle_asset, quality_manager
-  gfx/shaders/    asfalto, edificios, neón, ruta GPS, cielo, viñeta, HUD
+  gfx/shaders/    asfalto, edificios, neón, cielo, viñeta, HUD
   data/           economy_profile.gd (Resource)
 scenes/           main, world, vehicles, actors, camera, ui
 assets/
@@ -129,7 +129,7 @@ se puede resolver solo con código.
 ## Rendimiento
 
 Con el perfil de escritorio (1280×720, MSAA 2x, reflection probe, 1K PBR) la
-escena medida con Movie Maker rinde **~9 ms/frame en el menú y ~13.5
+escena medida con Movie Maker rinde **~9 ms/frame en el menú y ~13
 ms/frame** en la secuencia completa sobre una RTX 3050, incluyendo la captura,
 la ciudad ampliada y el GPS en tiempo real. En móvil `Quality`
 desactiva MSAA (FXAA), el reflection probe, reduce luces, lluvia, tráfico,
@@ -147,8 +147,8 @@ presupuesto de triángulos/draw calls y usa LOD; la pipeline no lo limita.
   pasajero, completa el destino, cobra y muestra el resumen.
 - `-- --autostart --crashprobe`: lanza el taxi contra una fachada y comprueba
   impacto, daño y penalización.
-- `-- --autostart --driftprobe`: mide el deslizamiento lateral con freno de
-  mano en una recta.
+- `-- --autostart --gpsprobe`: valida que el GPS no empiece con un cambio de
+  sentido en la misma calle.
 - `tools/inspect_glb.gd`: imprime la jerarquía del GLB.
 - `tools/blender_build_taxi.py`: regenera el taxi con Blender 4.4.
   `blender -b -P tools/blender_build_taxi.py`.

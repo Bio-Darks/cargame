@@ -129,9 +129,9 @@ func _ready() -> void:
 		var probe = load("res://tools/crash_probe.gd").new()
 		add_child(probe)
 
-	if "--driftprobe" in OS.get_cmdline_user_args():
-		var drift_probe = load("res://tools/drift_probe.gd").new()
-		add_child(drift_probe)
+	if "--gpsprobe" in OS.get_cmdline_user_args():
+		var gps_probe = load("res://tools/gps_probe.gd").new()
+		add_child(gps_probe)
 
 
 func _process(delta: float) -> void:
@@ -143,17 +143,13 @@ func _process(delta: float) -> void:
 		taxi.input_steer = hud.steer_value
 		taxi.input_throttle = 1.0 if hud.gas_pressed else 0.0
 		taxi.input_brake = 1.0 if hud.brake_pressed else 0.0
-		taxi.input_handbrake = 1.0 if hud.handbrake_pressed else 0.0
 		audio.set_engine(taxi.get_engine_speed(), taxi.get_speed_ratio(), true)
-		audio.set_skid(taxi.is_drifting(), taxi.get_slip_ratio())
 		if fares != null:
 			fares.tick(delta)
 	else:
 		taxi.input_steer = 0.0
 		taxi.input_throttle = 0.0
 		taxi.input_brake = 0.0
-		taxi.input_handbrake = 0.0
-		audio.set_skid(false, 0.0)
 
 
 func _on_play_pressed() -> void:
@@ -232,7 +228,6 @@ func _end_shift() -> void:
 	taxi.stop_controls()
 	fares.clear()
 	audio.set_engine(0.0, 0.0, false)
-	audio.set_skid(false, 0.0)
 	audio.shift_end()
 	chase.attract_mode = true
 

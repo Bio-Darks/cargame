@@ -27,13 +27,11 @@ var _playing := false
 var steer_value := 0.0
 var gas_pressed := false
 var brake_pressed := false
-var handbrake_pressed := false
 
 var _steer_touch := -1
 var _steer_origin := 0.0
 var _gas_touch := -1
 var _brake_touch := -1
-var _handbrake_touch := -1
 var _controls_visible := false
 var _menu_visible := true
 var _results_visible := false
@@ -310,7 +308,7 @@ func _build_menu() -> void:
 	play.pressed.connect(func() -> void: play_pressed.emit())
 	button_center.add_child(play)
 
-	var hint := _label("4 minutos  ·  volante, pedales y freno de mano", 13, Color(GREY, 0.9))
+	var hint := _label("4 minutos  ·  conduce con el volante y los pedales", 13, Color(GREY, 0.9))
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(hint)
 
@@ -717,11 +715,6 @@ func _brake_center() -> Vector2:
 	return Vector2(size.x - 212.0 * s, size.y - 120.0 * s)
 
 
-func _handbrake_center() -> Vector2:
-	var s := _zone_scale()
-	return Vector2(size.x - 296.0 * s, size.y - 178.0 * s)
-
-
 func _start_touch(index: int, pos: Vector2) -> void:
 	var s := _zone_scale()
 	if _steer_touch == -1 and pos.distance_to(_steer_center()) < 118.0 * s:
@@ -736,10 +729,6 @@ func _start_touch(index: int, pos: Vector2) -> void:
 	if _brake_touch == -1 and pos.distance_to(_brake_center()) < 70.0 * s:
 		_brake_touch = index
 		brake_pressed = true
-		return
-	if _handbrake_touch == -1 and pos.distance_to(_handbrake_center()) < 56.0 * s:
-		_handbrake_touch = index
-		handbrake_pressed = true
 		return
 
 
@@ -759,20 +748,15 @@ func _end_touch(index: int) -> void:
 	elif index == _brake_touch:
 		_brake_touch = -1
 		brake_pressed = false
-	elif index == _handbrake_touch:
-		_handbrake_touch = -1
-		handbrake_pressed = false
 
 
 func _clear_touches() -> void:
 	_steer_touch = -1
 	_gas_touch = -1
 	_brake_touch = -1
-	_handbrake_touch = -1
 	steer_value = 0.0
 	gas_pressed = false
 	brake_pressed = false
-	handbrake_pressed = false
 
 
 # ---------------------------------------------------------------------------
@@ -828,14 +812,6 @@ func _draw_pedals(s: float) -> void:
 	var square := Rect2(brake - Vector2(10, 10) * s, Vector2(20, 20) * s)
 	draw_rect(square, Color(1, 1, 1, 0.85))
 	draw_string(_font_bold, brake + Vector2(-50 * s, b_r + 18 * s), "FRENO", HORIZONTAL_ALIGNMENT_CENTER, 100 * s, int(10 * s), Color(1, 1, 1, 0.45))
-
-	var hand := _handbrake_center()
-	var h_r := 31.0 * s
-	draw_circle(hand, h_r, Color(0.03, 0.035, 0.04, 0.32))
-	draw_circle(hand, h_r, Color(0.85, 0.45, 0.14, 0.34 if not handbrake_pressed else 0.62))
-	draw_arc(hand, h_r, 0.0, TAU, 32, Color(1.0, 0.6, 0.2, 0.65 if handbrake_pressed else 0.4), 2.0 * s, true)
-	draw_string(_font_bold, hand + Vector2(-h_r, 6 * s), "P", HORIZONTAL_ALIGNMENT_CENTER, h_r * 2.0, int(19 * s), Color(1, 1, 1, 0.85))
-	draw_string(_font_bold, hand + Vector2(-44 * s, h_r + 16 * s), "DRIFT", HORIZONTAL_ALIGNMENT_CENTER, 88 * s, int(9 * s), Color(1, 1, 1, 0.42))
 
 
 func _draw_speed_arc(s: float) -> void:

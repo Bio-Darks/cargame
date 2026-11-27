@@ -5,13 +5,10 @@ const SAMPLE_RATE := 22050
 
 var _engine: AudioStreamPlayer
 var _rain: AudioStreamPlayer
-var _skid: AudioStreamPlayer
 var _sfx_players: Array[AudioStreamPlayer] = []
 var _sounds: Dictionary = {}
 var _engine_target_db := -60.0
 var _engine_target_pitch := 0.8
-var _skid_target_db := -60.0
-var _skid_target_pitch := 1.0
 var _ambience_started := false
 var _engine_running := false
 
@@ -33,13 +30,6 @@ func _ready() -> void:
 	_rain.volume_db = -26.0
 	add_child(_rain)
 
-	_skid = AudioStreamPlayer.new()
-	_skid.name = "TyreSkid"
-	_skid.stream = _sounds["skid"]
-	_skid.volume_db = -60.0
-	add_child(_skid)
-	_skid.play()
-
 	for i in 6:
 		var p := AudioStreamPlayer.new()
 		p.volume_db = -8.0
@@ -53,9 +43,6 @@ func _process(delta: float) -> void:
 	var smoothing := 1.0 - exp(-3.5 * delta)
 	_engine.volume_db = lerpf(_engine.volume_db, _engine_target_db, smoothing)
 	_engine.pitch_scale = lerpf(_engine.pitch_scale, _engine_target_pitch, smoothing)
-	if _skid != null:
-		_skid.volume_db = lerpf(_skid.volume_db, _skid_target_db, 1.0 - exp(-10.0 * delta))
-		_skid.pitch_scale = lerpf(_skid.pitch_scale, _skid_target_pitch, 1.0 - exp(-8.0 * delta))
 	if _ambience_started and not _rain.playing:
 		_rain.play()
 
@@ -77,14 +64,6 @@ func set_engine(engine_speed: float, speed_ratio: float, running: bool) -> void:
 		return
 	_engine_target_db = -21.0 + speed_ratio * 7.0 + engine_speed * 2.0
 	_engine_target_pitch = 0.78 + speed_ratio * 1.45 + engine_speed * 0.22
-
-
-func set_skid(active: bool, intensity: float) -> void:
-	if active:
-		_skid_target_db = -17.0 + intensity * 5.0
-		_skid_target_pitch = 0.92 + intensity * 0.22
-	else:
-		_skid_target_db = -60.0
 
 
 func pickup() -> void:
@@ -137,7 +116,6 @@ func _build_sounds() -> void:
 	_sounds["click"] = _make_sequence([1250.0], 0.035, 0.35)
 	_sounds["shift_end"] = _make_sequence([392.0, 329.63, 261.63], 0.19, 0.5)
 	_sounds["crash"] = _make_crash()
-	_sounds["skid"] = _make_skid()
 
 
 func _make_engine() -> AudioStreamWAV:
@@ -204,31 +182,6 @@ func _make_sequence(freqs: Array, note_time: float, gain := 0.5, wave := "sine")
 				value = 2.0 * absf(2.0 * (phase / TAU - floor(phase / TAU + 0.5))) - 1.0
 			samples[idx] += value * env * gain * 0.6
 	return _pcm_to_wav(samples, false)
-
-
-func _make_skid() -> AudioStreamWAV:
-	var seconds := 2
-	var frames := SAMPLE_RATE * seconds
-	var fade := 2205
-	var total := frames + fade
-	var raw := PackedFloat32Array()
-	raw.resize(total)
-	var low := 0.0
-	var band := 0.0
-	for i in total:
-		var white := randf() * 2.0 - 1.0
-		low = low * 0.93 + white * 0.07
-		band = band * 0.62 + white * 0.38
-		var squeal := sin(TAU * 780.0 * float(i) / float(SAMPLE_RATE)) * 0.05
-		raw[i] = (band - low) * 0.6 + squeal
-	for i in fade:
-		var mix := float(i) / float(fade)
-		raw[i] = raw[i] * mix + raw[frames + i] * (1.0 - mix)
-	var out := PackedFloat32Array()
-	out.resize(frames)
-	for i in frames:
-		out[i] = raw[i] * 0.55
-	return _pcm_to_wav(out, true)
 
 
 func _make_crash() -> AudioStreamWAV:

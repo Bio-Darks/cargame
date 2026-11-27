@@ -41,14 +41,21 @@ static func snap_to_road(p: Vector3) -> Vector3:
 	return best
 
 
-func find_route(from: Vector3, to: Vector3) -> PackedVector3Array:
+func find_route(from: Vector3, to: Vector3, heading := Vector3.ZERO) -> PackedVector3Array:
 	var start := snap_to_road(from)
 	var finish := snap_to_road(to)
+	var flat_heading := Vector3(heading.x, 0.0, heading.z)
 
-	# Same street: driving straight there is correct, no need to detour to an
-	# intersection just to come back.
+	# Same street: driving straight there is correct, unless that means going
+	# backwards along the current street. In that case we let the graph build a
+	# full loop instead of telling the driver to do a U-turn.
 	if absf(start.x - finish.x) < 0.75 or absf(start.z - finish.z) < 0.75:
-		return _clean(PackedVector3Array([from, finish, to]))
+		var direct := Vector3(finish.x - from.x, 0.0, finish.z - from.z)
+		var backwards := false
+		if flat_heading.length_squared() > 0.01 and direct.length() > 18.0:
+			backwards = direct.normalized().dot(flat_heading.normalized()) < -0.15
+		if not backwards:
+			return _clean(PackedVector3Array([from, finish, to]))
 
 	var start_ids := _candidates(from, start)
 	var end_ids := _candidates(to, finish)
@@ -63,13 +70,25 @@ func find_route(from: Vector3, to: Vector3) -> PackedVector3Array:
 		out2.append(Vector3(to.x, 0.0, to.z))
 		return _clean(out2)
 
+	# Prefer intersections that are ahead of the taxi, so the route never
+	# starts with a U-turn in the same street.
+	if flat_heading.length_squared() > 0.01:
+		var ahead: Array = []
+		for sid in start_ids:
+			var to_point: Vector3 = _astar.get_point_position(sid) - from
+			to_point.y = 0.0
+			if to_point.length() < 1.0 or to_point.normalized().dot(flat_heading.normalized()) > -0.15:
+				ahead.append(sid)
+		if not ahead.is_empty():
+			start_ids = ahead
+
 	# Try both intersections that bracket the taxi and the destination: the
 	# nearest one can be behind us and produce silly U-turns.
 	var best_path := PackedVector3Array()
 	var best_total := INF
 	for sid in start_ids:
 		for eid in end_ids:
-			var inter := _astar.get_point_path(sid, eid)
+			var inter := _path_avoiding_back(sid, eid, flat_heading)
 			if inter.is_empty():
 				continue
 			var total := from.distance_to(_astar.get_point_position(sid))
@@ -88,6 +107,48 @@ func find_route(from: Vector3, to: Vector3) -> PackedVector3Array:
 	out.append(finish)
 	out.append(Vector3(to.x, 0.0, to.z))
 	return _clean(out)
+
+
+func _path_avoiding_back(start_id: int, end_id: int, heading: Vector3) -> PackedVector3Array:
+	if start_id == end_id:
+		return PackedVector3Array([_astar.get_point_position(start_id)])
+
+	var back := -1
+	if heading.length_squared() > 0.01:
+		var best_dot := 0.0
+		for n in _astar.get_point_connections(start_id):
+			var d := _astar.get_point_position(n) - _astar.get_point_position(start_id)
+			d.y = 0.0
+			if d.length_squared() < 0.001:
+				continue
+			var dot := d.normalized().dot(heading.normalized())
+			if dot < best_dot:
+				best_dot = dot
+				back = n
+		if best_dot > -0.5:
+			back = -1
+
+	if back < 0:
+		return _astar.get_point_path(start_id, end_id)
+
+	# Leaving the first intersection in the opposite direction would be a
+	# U-turn on the same street. Force the route to leave by a cross street.
+	var best := PackedVector3Array()
+	var best_length := INF
+	for n in _astar.get_point_connections(start_id):
+		if n == back:
+			continue
+		var sub := _astar.get_point_path(n, end_id)
+		if sub.is_empty():
+			continue
+		var length := _flat_length(_astar.get_point_position(start_id), _astar.get_point_position(n))
+		length += _path_length(sub)
+		if length < best_length:
+			best_length = length
+			best = PackedVector3Array([_astar.get_point_position(start_id)])
+			for p in sub:
+				best.append(p)
+	return best
 
 
 func _candidates(point: Vector3, snapped: Vector3) -> Array:
@@ -125,8 +186,12 @@ func _snap_axis(p: Vector3) -> int:
 func _path_length(path: PackedVector3Array) -> float:
 	var total := 0.0
 	for i in range(path.size() - 1):
-		total += Vector2(path[i + 1].x - path[i].x, path[i + 1].z - path[i].z).length()
+		total += _flat_length(path[i], path[i + 1])
 	return total
+
+
+func _flat_length(a: Vector3, b: Vector3) -> float:
+	return Vector2(b.x - a.x, b.z - a.z).length()
 
 
 func _nearest_id(p: Vector3) -> int:

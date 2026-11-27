@@ -15,7 +15,7 @@ src/
   app/                       Orquestador, guardado
   gameplay/                  Economía, turno y carreras
   world/                     Ciudad, layout, vegetación, mobiliario y peatones
-  navigation/                Planificador A*, ruta GPS 3D y HUD de giros
+  navigation/                Planificador A* y GPS para el minimapa
   vehicles/                  Controlador del taxi, visuales y tráfico
   actors/                    NPCs, estilo de peatones y destino
   ui/                        HUD, minimapa, controles táctiles y tema visual
@@ -37,18 +37,20 @@ tools/
   source/taxi.blend          Fuente editable (ignorada por Godot)
   demo_driver.gd             Smoke test de carrera completa
   crash_probe.gd             Prueba de impacto/daño
-  drift_probe.gd             Prueba de deslizamiento lateral
+  gps_probe.gd               Prueba de rutas sin giro en U
   inspect_glb.gd             Utilidad de inspección de assets
 ```
 
 ## Dónde tocar cada cosa
 
 - **Conducción**: `src/vehicles/taxi_controller.gd` (física/input). El modelo
-  separa velocidad longitudinal, deslizamiento lateral y choques por normal;
-  el freno de mano baja el agarre y activa el derrape.
+  separa velocidad longitudinal y corrección lateral de alta adherencia; los
+  choques usan la normal de impacto para rebote, daño y penalización.
 - **GPS y rutas**: `src/navigation/route_planner.gd` construye un A* sobre la
-  rejilla de `city_layout.gd`; `gps_director.gd` recalcula la ruta, el giro
-  siguiente y la pinta con `route_line.gd`.
+  rejilla de `city_layout.gd`. `gps_director.gd` recalcula la ruta, el giro
+  siguiente y la entrega al minimapa. Si el taxi va en sentido contrario, el
+  planificador evita el giro en U en la misma calle y dibuja la ruta completa
+  rodeando la manzana.
 - **Recogida/entrega**: `fare_service.gd` es una máquina de estados
   (espera → embarque → carrera → bajada). El pasajero camina a la puerta y
   sale a la acera; la tarifa solo corre mientras está a bordo.
