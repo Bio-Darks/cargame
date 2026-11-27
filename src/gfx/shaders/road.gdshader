@@ -3,7 +3,7 @@ render_mode diffuse_burley, specular_schlick_ggx;
 
 uniform float pitch = 62.0;
 uniform float road_half = 7.0;
-uniform vec3 asphalt : source_color = vec3(0.105, 0.110, 0.125);
+uniform vec3 asphalt : source_color = vec3(0.140, 0.145, 0.160);
 uniform vec3 asphalt_worn : source_color = vec3(0.14, 0.145, 0.16);
 uniform vec3 line_color : source_color = vec3(0.62, 0.53, 0.28);
 uniform vec3 white_line : source_color = vec3(0.50, 0.55, 0.64);
@@ -13,6 +13,7 @@ uniform sampler2D asphalt_albedo : source_color, filter_linear_mipmap_anisotropi
 uniform sampler2D asphalt_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D asphalt_roughness : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D asphalt_ao : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D wear_map : filter_linear, repeat_disable;
 uniform float texture_scale = 0.17;
 uniform float normal_strength = 0.7;
 uniform vec3 asphalt_tint : source_color = vec3(0.85, 0.85, 0.90);
@@ -51,6 +52,12 @@ void fragment() {
 	vec3 tex_normal = texture(asphalt_normal, tuv).rgb;
 	float tex_rough = texture(asphalt_roughness, tuv).r;
 	float tex_ao = texture(asphalt_ao, tuv).r;
+
+	vec2 wuv = clamp((p + vec2(city_extent)) / (city_extent * 2.0), 0.0, 1.0);
+	vec4 wear_data = texture(wear_map, wuv);
+	float district_wear = wear_data.r;
+	float district_grime = wear_data.g;
+	float pothole_density = wear_data.b;
 
 	// Distance to the nearest street center line on each axis.
 	float gx = abs(fract(p.x / pitch + 0.5) - 0.5) * pitch;
@@ -106,16 +113,80 @@ void fragment() {
 	// Slightly darker, dirtier near the gutters.
 	float gutter = smoothstep(road_half - 1.3, road_half, max(gx * on_x_road, gz * on_z_road));
 	albedo *= mix(1.0, 0.62, gutter);
+	albedo *= mix(1.0, 0.90, district_wear);
 
-	albedo = mix(albedo, line_color, yellow_paint * in_city * road * 0.95);
-	albedo = mix(albedo, white_line, white_paint * in_city * road * 0.9);
+	// ---------------------------------------------------------------
+	// Street decay: pale aggregate, tar cracks, patches and potholes.
+	// ---------------------------------------------------------------
+	// Small white stones exposed in the asphalt.
+	vec2 speck_cell = p * 4.0;
+	vec2 speck_id = floor(speck_cell);
+	vec2 speck_f = fract(speck_cell) - 0.5;
+	vec2 speck_off = vec2(hash21(speck_id + 1.7), hash21(speck_id + 4.3)) - 0.5;
+	float speck = (1.0 - smoothstep(0.05, 0.13, length(speck_f - speck_off * 0.55)))
+		* step(0.95, hash21(speck_id));
+	speck *= 0.35 + district_wear * 0.65;
+	albedo = mix(albedo, vec3(0.70, 0.69, 0.65), speck * 0.60);
+
+	// Patches where the top layer has worn away reveal pale aggregate.
+	float exposed = smoothstep(0.55, 0.82, vnoise(p * 0.28 + vec2(61.0, 5.0)))
+		* (0.20 + district_wear * 0.60);
+	albedo = mix(albedo, albedo * 1.35 + vec3(0.012), exposed * 0.35);
+
+	// Thin tar cracks, stronger in the old town and industrial blocks.
+	float crack_a = 1.0 - abs(vnoise(p * 0.72 + vec2(4.3, 9.1)) * 2.0 - 1.0);
+	crack_a = pow(crack_a, 14.0);
+	float crack_b = 1.0 - abs(vnoise(p * 2.4 + vec2(21.0, 3.0)) * 2.0 - 1.0);
+	crack_b = pow(crack_b, 18.0);
+	float crack = clamp(crack_a * 0.9 + crack_b * 0.55, 0.0, 1.0)
+		* smoothstep(0.30, 0.72, district_wear);
+	albedo = mix(albedo, albedo * 0.35, crack);
+	float crack_soft = pow(1.0 - abs(vnoise(p * 0.72 + vec2(4.3, 9.1)) * 2.0 - 1.0), 5.0)
+		* smoothstep(0.38, 0.78, district_wear);
+	albedo = mix(albedo, albedo * 1.30 + vec3(0.009), crack_soft * 0.22);
+
+	// Broad repaired/tarred areas.
+	float tar = smoothstep(0.63, 0.74, vnoise(p * 0.11 + vec2(51.0, 17.0)))
+		* smoothstep(0.25, 0.65, district_wear);
+	albedo = mix(albedo, albedo * 0.82 + vec3(0.006), tar * 0.35);
+
+	// Potholes: dark bowl with a pale broken rim.
+	vec2 hole_cell = p * 0.55 + vec2(3.0, 7.0);
+	vec2 hole_id = floor(hole_cell);
+	vec2 hole_f = fract(hole_cell) - 0.5;
+	vec2 hole_off = vec2(hash21(hole_id + 1.1), hash21(hole_id + 6.3)) - 0.5;
+	float hole_dist = length(hole_f - hole_off * 0.4);
+	float pothole = (1.0 - smoothstep(0.09, 0.16, hole_dist))
+		* step(0.988 - pothole_density * 0.05, hash21(hole_id + 2.9));
+	pothole *= smoothstep(0.32, 0.72, district_wear);
+	float hole_rim = smoothstep(0.09, 0.12, hole_dist)
+		* (1.0 - smoothstep(0.17, 0.22, hole_dist)) * pothole;
+	albedo = mix(albedo, albedo * 0.16, pothole);
+	albedo += vec3(0.055, 0.053, 0.050) * hole_rim;
+
+	// Oil and grime in industrial streets.
+	float oil = smoothstep(0.70, 0.92, vnoise(p * 0.24 + vec2(91.0, 33.0)))
+		* smoothstep(0.45, 0.85, district_grime);
+	albedo *= 1.0 - oil * 0.30;
+
+	// Faded, chipped paint in deteriorated districts.
+	float paint_strength = clamp(1.0 - district_wear * 0.72, 0.15, 1.0);
+	float paint_chip = smoothstep(0.58, 0.74, vnoise(p * 2.7 + vec2(33.0, 8.0)));
+	paint_strength *= mix(1.0, paint_chip, 0.40 * district_wear);
+
+	albedo = mix(albedo, line_color, yellow_paint * in_city * road * 0.95 * paint_strength);
+	albedo = mix(albedo, white_line, white_paint * in_city * road * 0.90 * paint_strength);
 
 	float paint_mask = max(yellow_paint, white_paint) * in_city * road;
 	float wear = vnoise(p * 6.0) * 0.25;
 	// Damp sheen only: keep the base asphalt matte so no black glass patches.
 	ROUGHNESS = mix(0.68, 0.50, puddle);
 	ROUGHNESS = mix(ROUGHNESS, tex_rough, 0.30);
-	ROUGHNESS = mix(ROUGHNESS, 0.46, paint_mask);
+	ROUGHNESS = mix(ROUGHNESS, 0.46, paint_mask * paint_strength);
+	ROUGHNESS = mix(ROUGHNESS, 0.95, pothole);
+	ROUGHNESS = mix(ROUGHNESS, 0.58, oil * 0.5);
+	ROUGHNESS = mix(ROUGHNESS, 0.42, speck * 0.6);
+	ROUGHNESS = mix(ROUGHNESS, 0.18, crack * 0.7);
 	ALBEDO = albedo * mix(1.0, 0.74, paint_mask * wear);
 	METALLIC = 0.04;
 	SPECULAR = 0.45;

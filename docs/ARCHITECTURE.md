@@ -14,7 +14,8 @@ scenes/
 src/
   app/                       Orquestador, guardado
   gameplay/                  Economía, turno y carreras
-  world/                     Ciudad, layout, vegetación, mobiliario y peatones
+  world/                     Ciudad, plano de distritos, vegetación,
+                             mobiliario y peatones
   navigation/                Planificador A* y GPS para el minimapa
   vehicles/                  Controlador del taxi, visuales y tráfico
   actors/                    NPCs, estilo de peatones y destino
@@ -56,8 +57,11 @@ tools/
   sale a la acera; la tarifa solo corre mientras está a bordo.
 - **Aspecto del taxi**: `src/vehicles/taxi_visuals.gd` y `assets/models/vehicles/taxi/taxi.glb`.
 - **Tráfico**: `src/vehicles/traffic_manager.gd` y `traffic_car.gd`.
-- **Ciudad**: `src/world/city_builder.gd` (orquesta), `city_layout.gd` (rejilla
-  única) y shaders en `src/gfx/shaders/`.
+- **Ciudad**: `src/world/city_builder.gd` (orquesta), `city_layout.gd` (rejilla)
+  y `city_plan.gd` (mapa de distritos, paletas, alturas y desgaste). El plano
+  es determinista; `--random-city` cambia la semilla. El shader de asfalto
+  recibe un mapa de desgaste por distrito para grietas, baches, parches y
+  áridos blancos.
 - **Vegetación / mobiliario**: `vegetation_builder.gd` y `street_furniture.gd`
   (MultiMesh para hojas y props CC0).
 - **Peatones ambientales**: `src/world/pedestrian_ambience.gd`; el aspecto
@@ -67,6 +71,23 @@ tools/
 - **HUD**: `src/ui/hud.gd` (presentación, menús y controles táctiles; no
   contiene reglas de negocio). El minimapa está en `src/ui/minimap.gd`.
 - **Calidad**: autoload `Quality` (`src/gfx/quality_manager.gd`).
+
+## Mundo estructurado
+
+- `city_plan.gd` define un mapa 6×6 de distritos (financiero, casco antiguo,
+  industrial, residencial y parques). Cada distrito aporta paleta de fachadas,
+  altura base, estilos de ventana, proporción de ventanas encendidas,
+  escaparates, neones y nivel de desgaste.
+- La semilla del plano es fija (`20261126`): la ciudad es un lugar coherente,
+  no una tirada nueva cada partida. `--random-city` la varía.
+- `_build_road_wear()` rasteriza un mapa RGBA de 256×256 sobre la ciudad:
+  R = desgaste, G = suciedad, B = densidad de baches. El shader de asfalto lo
+  muestrea por coordenada de mundo.
+- El asfalto añade áridos blancos, grietas de alquitrán, parches, baches con
+  borde roto, marcas desgastadas, aceite y un brillo húmedo mate.
+- Los edificios usan `building.gdshader`: máscara de ventana por distancia
+  firmada (SDF), cuatro familias de ventanas, detalles de alféizar y
+  desvanecimiento de las ventanas lejanas para evitar aliasing.
 
 ## Convenciones de assets
 

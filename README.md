@@ -23,6 +23,24 @@ En móvil: desliza el volante y mantén los pedales.
 | Recoger pasajero | Detenerse junto a la baliza ámbar | — |
 | Terminar carrera | Detenerse en la baliza cian | — |
 
+## La ciudad y la calle
+
+El mundo ya no es una rejilla uniforme generada al azar: hay un **plano de
+distritos estructurado** (`src/world/city_plan.gd`) que se repite en cada
+partida (usa `--random-city` si quieres variar la semilla).
+
+- **Distrito financiero**: torres altas, ventanas de oficina y calles limpias.
+- **Casco antiguo**: ladrillo, edificios bajos, ventanas pequeñas, calzada
+  gastada y bolsas de basura en las aceras.
+- **Polígono industrial**: naves bajas, asfalto parcheado, baches y suciedad.
+- **Barrios residenciales** y tres parques con césped, árboles y mobiliario.
+- El **asfalto** tiene áridos blancos, grietas de alquitrán, parches, baches,
+  marcas desgastadas y un mapa de desgaste por distrito.
+- Las **ventanas** usan una máscara SDF con antialiasing, cuatro estilos por
+  edificio y desvanecimiento a distancia: sin parpadeo ni bandas negras.
+- Los edificios deteriorados tienen bolsas de basura, toldos y escaparates
+  distintos según el barrio.
+
 ![Menú](docs/menu.png)
 
 ![Resumen del turno](docs/results.png)
@@ -60,8 +78,9 @@ con curva de motor, frenada, resistencia y corrección lateral de alta adherenci
 src/
   app/            main.gd (orquestador), save_service.gd
   gameplay/       economy.gd, shift_manager.gd, fare_service.gd
-  world/          city_builder.gd, city_layout.gd, vegetation_builder.gd,
-                  street_furniture.gd, pedestrian_ambience.gd
+  world/          city_builder.gd, city_layout.gd, city_plan.gd,
+                  vegetation_builder.gd, street_furniture.gd,
+                  pedestrian_ambience.gd
   navigation/     route_planner.gd (A* sobre la rejilla), gps_director.gd
                   (ruta, giros y minimapa)
   vehicles/       taxi_controller.gd, taxi_visuals.gd, traffic_manager.gd, traffic_car.gd
@@ -129,9 +148,9 @@ se puede resolver solo con código.
 ## Rendimiento
 
 Con el perfil de escritorio (1280×720, MSAA 2x, reflection probe, 1K PBR) la
-escena medida con Movie Maker rinde **~9 ms/frame en el menú y ~13
+escena medida con Movie Maker rinde **~11 ms/frame en el menú y ~16.5
 ms/frame** en la secuencia completa sobre una RTX 3050, incluyendo la captura,
-la ciudad ampliada y el GPS en tiempo real. En móvil `Quality`
+la ciudad estructurada y el GPS en tiempo real. En móvil `Quality`
 desactiva MSAA (FXAA), el reflection probe, reduce luces, lluvia, tráfico,
 árboles y número de peatones; las texturas están comprimidas en VRAM y con
 mipmaps. Aun así, un móvil de gama baja necesitará bajar más la calidad o los
@@ -149,6 +168,8 @@ presupuesto de triángulos/draw calls y usa LOD; la pipeline no lo limita.
   impacto, daño y penalización.
 - `-- --autostart --gpsprobe`: valida que el GPS no empiece con un cambio de
   sentido en la misma calle.
+- `-- --random-city`: genera una variante con otra semilla de edificios.
+- `-- --theme=casco_antiguo`: fuerza el ambiente de iluminación para probar.
 - `tools/inspect_glb.gd`: imprime la jerarquía del GLB.
 - `tools/blender_build_taxi.py`: regenera el taxi con Blender 4.4.
   `blender -b -P tools/blender_build_taxi.py`.

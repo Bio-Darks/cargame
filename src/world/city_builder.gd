@@ -4,6 +4,7 @@ extends Node3D
 
 const MatLib := preload("res://src/gfx/material_library.gd")
 const Layout := preload("res://src/world/city_layout.gd")
+const CityPlan := preload("res://src/world/city_plan.gd")
 const VegetationBuilder := preload("res://src/world/vegetation_builder.gd")
 const StreetFurniture := preload("res://src/world/street_furniture.gd")
 const PedestrianAmbience := preload("res://src/world/pedestrian_ambience.gd")
@@ -18,6 +19,7 @@ const BLOCK_CENTERS := Layout.BLOCK_CENTERS
 
 var curb_points: Array[Vector3] = []
 var _park_centers: Array[Vector3] = []
+var _theme: Dictionary = {}
 
 var _rng := RandomNumberGenerator.new()
 var _collision_body: StaticBody3D
@@ -29,7 +31,19 @@ var _building_records: Array[Dictionary] = []
 
 
 func _ready() -> void:
-	_rng.randomize()
+	_rng.seed = 20261126
+	var forced_theme := "hormigon"
+	var random_city := false
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--theme="):
+			forced_theme = arg.substr(8)
+		elif arg == "--random-city":
+			random_city = true
+	if random_city:
+		_rng.randomize()
+		forced_theme = ""
+	_choose_theme(forced_theme)
+	_build_road_wear()
 	_build_environment()
 	_build_ground()
 	_collision_body = StaticBody3D.new()
@@ -40,6 +54,10 @@ func _ready() -> void:
 	_build_blocks()
 	_build_buildings()
 	_build_building_details()
+	if "--bare" in OS.get_cmdline_user_args():
+		for child in get_children():
+			if child.name in ["FacadeTrim", "TrashBags", "Awnings", "RoofUnits", "Shopfronts", "ShopFrames", "ShopMullions"]:
+				child.visible = false
 	var quality := get_node_or_null("/root/Quality")
 	var is_mobile: bool = quality != null and quality.is_mobile
 	VegetationBuilder.build(self, _park_centers, _rng, is_mobile)
@@ -75,6 +93,151 @@ func pick_destination(from: Vector3, min_distance := 85.0, max_distance := 280.0
 	return fallback
 
 
+func _choose_theme(force := "") -> void:
+	var themes := [
+		{
+			"name": "distrito_financiero",
+			"palette": [
+				Color(0.085, 0.105, 0.145), Color(0.105, 0.125, 0.170),
+				Color(0.070, 0.095, 0.130), Color(0.120, 0.140, 0.180),
+				Color(0.080, 0.100, 0.130), Color(0.095, 0.115, 0.155),
+			],
+			"lit": Vector2(0.40, 0.60),
+			"warm": Vector2(0.00, 0.25),
+			"height": 1.18,
+			"styles": [2, 2, 1, 2, 0, 2],
+			"neon": [
+				Color(0.15, 0.75, 1.0), Color(0.35, 0.45, 1.0),
+				Color(1.0, 0.30, 0.65), Color(0.2, 1.0, 0.75),
+				Color(1.0, 0.72, 0.20), Color(0.65, 0.45, 1.0),
+			],
+			"shop": [
+				Color(0.38, 0.58, 0.72), Color(0.68, 0.78, 0.88),
+				Color(0.30, 0.55, 0.66), Color(0.62, 0.50, 0.38),
+				Color(0.42, 0.62, 0.80),
+			],
+			"ambient": Color(0.075, 0.100, 0.170),
+			"fog": Color(0.040, 0.060, 0.100),
+			"fill": Color(0.36, 0.46, 0.62),
+			"moon": Color(0.44, 0.56, 0.86),
+			"fog_density": 0.0088,
+		},
+		{
+			"name": "casco_antiguo",
+			"palette": [
+				Color(0.205, 0.145, 0.110), Color(0.180, 0.125, 0.095),
+				Color(0.235, 0.175, 0.135), Color(0.160, 0.110, 0.085),
+				Color(0.215, 0.160, 0.120), Color(0.185, 0.140, 0.110),
+			],
+			"lit": Vector2(0.17, 0.33),
+			"warm": Vector2(0.70, 1.00),
+			"height": 0.84,
+			"styles": [3, 3, 0, 1, 3],
+			"neon": [
+				Color(1.0, 0.62, 0.18), Color(1.0, 0.28, 0.20),
+				Color(1.0, 0.82, 0.45), Color(0.35, 0.90, 0.50),
+				Color(0.90, 0.40, 0.30), Color(1.0, 0.70, 0.30),
+			],
+			"shop": [
+				Color(0.72, 0.52, 0.30), Color(0.62, 0.38, 0.30),
+				Color(0.78, 0.66, 0.48), Color(0.42, 0.55, 0.40),
+				Color(0.58, 0.40, 0.24),
+			],
+			"ambient": Color(0.105, 0.085, 0.075),
+			"fog": Color(0.065, 0.050, 0.045),
+			"fill": Color(0.60, 0.42, 0.30),
+			"moon": Color(0.52, 0.52, 0.74),
+			"fog_density": 0.0105,
+		},
+		{
+			"name": "hormigon",
+			"palette": [
+				Color(0.140, 0.155, 0.180), Color(0.170, 0.160, 0.150),
+				Color(0.120, 0.140, 0.160), Color(0.190, 0.170, 0.145),
+				Color(0.150, 0.140, 0.180), Color(0.110, 0.120, 0.135),
+			],
+			"lit": Vector2(0.24, 0.42),
+			"warm": Vector2(0.30, 0.62),
+			"height": 0.98,
+			"styles": [0, 0, 3, 1, 2, 0],
+			"neon": [
+				Color(1.0, 0.55, 0.15), Color(0.20, 0.90, 0.55),
+				Color(0.15, 0.75, 1.0), Color(1.0, 0.75, 0.28),
+				Color(0.85, 0.35, 0.55), Color(0.55, 0.65, 1.0),
+			],
+			"shop": [
+				Color(0.55, 0.50, 0.40), Color(0.40, 0.52, 0.60),
+				Color(0.62, 0.58, 0.45), Color(0.45, 0.60, 0.50),
+			],
+			"ambient": Color(0.090, 0.110, 0.170),
+			"fog": Color(0.055, 0.065, 0.105),
+			"fill": Color(0.55, 0.38, 0.30),
+			"moon": Color(0.48, 0.58, 0.86),
+			"fog_density": 0.0095,
+		},
+		{
+			"name": "neon_violeta",
+			"palette": [
+				Color(0.120, 0.095, 0.160), Color(0.145, 0.110, 0.185),
+				Color(0.095, 0.085, 0.135), Color(0.165, 0.125, 0.200),
+				Color(0.115, 0.100, 0.150), Color(0.135, 0.105, 0.175),
+			],
+			"lit": Vector2(0.28, 0.46),
+			"warm": Vector2(0.15, 0.45),
+			"height": 1.06,
+			"styles": [1, 2, 0, 3, 2],
+			"neon": [
+				Color(1.0, 0.20, 0.75), Color(0.20, 0.90, 1.0),
+				Color(0.65, 0.35, 1.0), Color(1.0, 0.45, 0.60),
+				Color(0.35, 1.0, 0.75), Color(0.85, 0.55, 1.0),
+			],
+			"shop": [
+				Color(0.66, 0.36, 0.72), Color(0.38, 0.58, 0.78),
+				Color(0.72, 0.44, 0.60), Color(0.45, 0.72, 0.66),
+				Color(0.58, 0.38, 0.74),
+			],
+			"ambient": Color(0.090, 0.065, 0.125),
+			"fog": Color(0.050, 0.035, 0.075),
+			"fill": Color(0.50, 0.32, 0.55),
+			"moon": Color(0.50, 0.52, 0.82),
+			"fog_density": 0.0100,
+		},
+		{
+			"name": "puerto",
+			"palette": [
+				Color(0.090, 0.125, 0.130), Color(0.115, 0.140, 0.145),
+				Color(0.075, 0.105, 0.115), Color(0.140, 0.150, 0.140),
+				Color(0.100, 0.130, 0.135), Color(0.120, 0.120, 0.130),
+			],
+			"lit": Vector2(0.20, 0.36),
+			"warm": Vector2(0.35, 0.65),
+			"height": 0.92,
+			"styles": [1, 3, 0, 1, 2],
+			"neon": [
+				Color(0.20, 0.95, 0.70), Color(1.0, 0.60, 0.18),
+				Color(0.25, 0.75, 1.0), Color(1.0, 0.80, 0.35),
+				Color(0.40, 1.0, 0.55), Color(0.75, 0.55, 1.0),
+			],
+			"shop": [
+				Color(0.38, 0.62, 0.58), Color(0.62, 0.52, 0.32),
+				Color(0.45, 0.68, 0.62), Color(0.55, 0.62, 0.48),
+			],
+			"ambient": Color(0.075, 0.105, 0.115),
+			"fog": Color(0.035, 0.060, 0.065),
+			"fill": Color(0.34, 0.50, 0.48),
+			"moon": Color(0.48, 0.62, 0.74),
+			"fog_density": 0.0110,
+		},
+	]
+	_theme = themes[_rng.randi_range(0, themes.size() - 1)]
+	if force != "":
+		for theme in themes:
+			if str(theme.get("name", "")) == force:
+				_theme = theme
+				break
+	print("CITY theme=", _theme.get("name", "unknown"))
+
+
 # ---------------------------------------------------------------------------
 # Environment / lighting
 # ---------------------------------------------------------------------------
@@ -95,8 +258,8 @@ func _build_environment() -> void:
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.09, 0.11, 0.17)
-	env.ambient_light_energy = 1.45
+	env.ambient_light_color = _theme.get("ambient", Color(0.09, 0.11, 0.17))
+	env.ambient_light_energy = 1.75
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.background_energy_multiplier = 0.6
 
@@ -118,9 +281,9 @@ func _build_environment() -> void:
 	env.set("glow_levels/6", 0.35)
 
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.055, 0.065, 0.105)
+	env.fog_light_color = _theme.get("fog", Color(0.055, 0.065, 0.105))
 	env.fog_light_energy = 0.55
-	env.fog_density = 0.0095
+	env.fog_density = _theme.get("fog_density", 0.0095)
 	env.fog_sky_affect = 0.28
 	env.fog_aerial_perspective = 0.4
 	env.fog_height = 1.5
@@ -138,7 +301,7 @@ func _build_environment() -> void:
 	var moon := DirectionalLight3D.new()
 	moon.name = "Moonlight"
 	moon.rotation_degrees = Vector3(-42.0, 137.0, 0.0)
-	moon.light_color = Color(0.48, 0.58, 0.86)
+	moon.light_color = _theme.get("moon", Color(0.48, 0.58, 0.86))
 	moon.light_energy = 0.42
 	moon.shadow_enabled = false
 	moon.directional_shadow_max_distance = Layout.MOON_SHADOW_DISTANCE
@@ -152,8 +315,8 @@ func _build_environment() -> void:
 	var fill := DirectionalLight3D.new()
 	fill.name = "CityFill"
 	fill.rotation_degrees = Vector3(-18.0, -55.0, 0.0)
-	fill.light_color = Color(0.55, 0.38, 0.30)
-	fill.light_energy = 0.32
+	fill.light_color = _theme.get("fill", Color(0.55, 0.38, 0.30))
+	fill.light_energy = 0.62
 	fill.shadow_enabled = false
 	add_child(fill)
 
@@ -166,6 +329,31 @@ func _build_ground() -> void:
 	ground.mesh = plane
 	ground.material_override = MatLib.road_material()
 	add_child(ground)
+
+
+func _build_road_wear() -> void:
+	# One RGBA map drives wear, grime and potholes across the whole city:
+	# the financial centre is clean, the old town and industrial edges are
+	# cracked and patched.
+	var size := 256
+	var image := Image.create(size, size, false, Image.FORMAT_RGBA8)
+	var noise := FastNoiseLite.new()
+	noise.seed = 7
+	noise.frequency = 0.018
+	noise.fractal_octaves = 3
+	var extent: float = Layout.CITY_EXTENT
+	for y in size:
+		var wz := lerpf(-extent, extent, (float(y) + 0.5) / float(size))
+		for x in size:
+			var wx := lerpf(-extent, extent, (float(x) + 0.5) / float(size))
+			var district := CityPlan.district_at_world(wx, wz)
+			var wear := CityPlan.wear_of(district)
+			wear = clampf(wear + noise.get_noise_2d(wx, wz) * 0.15, 0.0, 1.0)
+			var grime := clampf(wear * 0.85 + noise.get_noise_2d(wx * 3.0 + 100.0, wz * 3.0) * 0.15, 0.0, 1.0)
+			var potholes := clampf((wear - 0.35) * 1.5 + noise.get_noise_2d(wx * 2.0, wz * 2.0 + 50.0) * 0.2, 0.0, 1.0)
+			image.set_pixel(x, y, Color(wear, grime, potholes, 1.0))
+	var texture := ImageTexture.create_from_image(image)
+	MatLib.road_material().set_shader_parameter("wear_map", texture)
 
 
 # ---------------------------------------------------------------------------
@@ -187,14 +375,11 @@ func _build_blocks() -> void:
 			_add_curbs(cx, cz, curb_mat)
 			_add_curb_points(cx, cz)
 
-			var roll := _rng.randf()
-			var forced_park: bool = (is_equal_approx(cx, 31.0) and is_equal_approx(cz, 31.0)) \
-				or (is_equal_approx(cx, -31.0) and is_equal_approx(cz, -31.0)) \
-				or (is_equal_approx(cx, 93.0) and is_equal_approx(cz, -31.0))
-			if forced_park or roll < 0.13:
+			var district := CityPlan.district_at(cx, cz)
+			if district == CityPlan.PARK:
 				_add_park(cx, cz, plaza_mat)
 			else:
-				_add_block_buildings(cx, cz, roll < 0.34)
+				_add_block_buildings(cx, cz, district)
 
 
 func _add_curbs(cx: float, cz: float, curb_mat: Material) -> void:
@@ -267,17 +452,16 @@ func _add_park(cx: float, cz: float, plaza_mat: Material) -> void:
 	_park_centers.append(Vector3(cx, 0.24, cz))
 
 
-func _add_block_buildings(cx: float, cz: float, lowrise: bool) -> void:
-	var palette := [
-		Color(0.14, 0.155, 0.18),
-		Color(0.18, 0.165, 0.16),
-		Color(0.12, 0.14, 0.16),
-		Color(0.20, 0.18, 0.15),
-		Color(0.15, 0.14, 0.185),
-		Color(0.105, 0.115, 0.13),
-	]
-	var center_distance := Vector2(cx, cz).length()
-	var city_factor := clampf(1.0 - center_distance / 220.0, 0.0, 1.0)
+func _add_block_buildings(cx: float, cz: float, district: String) -> void:
+	var params := CityPlan.params(district)
+	var palette: Array = params.get("palette", [Color(0.15, 0.15, 0.15)])
+	var styles: Array = params.get("styles", [0])
+	var lit_range: Vector2 = params.get("lit", Vector2(0.24, 0.42))
+	var warm_range: Vector2 = params.get("warm", Vector2(0.30, 0.62))
+	var base_h: float = float(params.get("base_h", 26.0))
+	var spread: float = float(params.get("spread", 0.95))
+	var lowrise_chance: float = float(params.get("lowrise", 0.25))
+	var setback_chance: float = float(params.get("setback", 0.28))
 
 	for ix in 2:
 		for iz in 2:
@@ -285,18 +469,30 @@ func _add_block_buildings(cx: float, cz: float, lowrise: bool) -> void:
 			var bz := cz + (-9.5 if iz == 0 else 9.5) + _rng.randf_range(-0.5, 0.5)
 			var w := _rng.randf_range(14.5, 19.0)
 			var d := _rng.randf_range(14.5, 19.0)
+			match district:
+				CityPlan.OLD_TOWN:
+					w = _rng.randf_range(12.0, 16.0)
+					d = _rng.randf_range(12.0, 17.0)
+				CityPlan.INDUSTRIAL:
+					w = _rng.randf_range(16.0, 19.0)
+					d = _rng.randf_range(15.0, 19.0)
+				CityPlan.FINANCE:
+					w = _rng.randf_range(15.0, 20.0)
+					d = _rng.randf_range(15.0, 20.0)
 
-			var h: float
-			if lowrise:
-				h = _rng.randf_range(4.5, 9.5)
-			else:
-				var base_h := lerpf(48.0, 12.0, clampf(center_distance / 220.0, 0.0, 1.0))
-				h = base_h * _rng.randf_range(0.55, 1.35)
-				if _rng.randf() < 0.12 * city_factor + 0.03:
-					h *= 1.35
+			var h := base_h * _rng.randf_range(0.62, 1.35) * spread
+			if _rng.randf() < lowrise_chance:
+				h *= _rng.randf_range(0.45, 0.70)
+			if district == CityPlan.FINANCE and _rng.randf() < 0.30:
+				h *= 1.35
+			h = maxf(5.0, h)
 
 			var color: Color = palette[_rng.randi_range(0, palette.size() - 1)]
 			color = color.lightened(_rng.randf_range(-0.02, 0.05))
+			var style: int = styles[_rng.randi_range(0, styles.size() - 1)]
+			var lit := _rng.randf_range(lit_range.x, lit_range.y)
+			var warm := _rng.randf_range(warm_range.x, warm_range.y)
+			var seed := _rng.randf()
 
 			var record := {
 				"pos": Vector3(bx, h * 0.5 + 0.18, bz),
@@ -305,6 +501,12 @@ func _add_block_buildings(cx: float, cz: float, lowrise: bool) -> void:
 				"color": color,
 				"block_x": cx,
 				"block_z": cz,
+				"style": style,
+				"lit": lit,
+				"warm": warm,
+				"seed": seed,
+				"ground": true,
+				"district": district,
 			}
 			_building_records.append(record)
 
@@ -323,6 +525,31 @@ func _add_block_buildings(cx: float, cz: float, lowrise: bool) -> void:
 				)
 				parapet.position = Vector3(bx, h + 0.78, bz)
 				add_child(parapet)
+
+			# Some towers step back at the top: a cheap way to break the
+			# repetitive "four identical boxes per block" skyline.
+			if h > 26.0 and _rng.randf() < setback_chance:
+				var top_h := h * _rng.randf_range(0.14, 0.30)
+				var top_size := Vector3(w * _rng.randf_range(0.55, 0.74), top_h, d * _rng.randf_range(0.55, 0.74))
+				var top_pos := Vector3(
+					bx + _rng.randf_range(-w * 0.10, w * 0.10),
+					h + 0.18 + top_h * 0.5 + 0.02,
+					bz + _rng.randf_range(-d * 0.10, d * 0.10)
+				)
+				_building_records.append({
+					"pos": top_pos,
+					"size": top_size,
+					"height": top_h,
+					"color": color.lightened(_rng.randf_range(0.0, 0.04)),
+					"block_x": cx,
+					"block_z": cz,
+					"style": style,
+					"lit": lit,
+					"warm": warm,
+					"seed": seed + 0.37,
+					"ground": false,
+					"district": district,
+				})
 
 
 func _build_buildings() -> void:
@@ -343,7 +570,11 @@ func _build_buildings() -> void:
 		var xform := Transform3D(basis, rec["pos"])
 		multimesh.set_instance_transform(i, xform)
 		multimesh.set_instance_color(i, rec["color"])
-		multimesh.set_instance_custom_data(i, Color(_rng.randf(), _rng.randf(), 0.0, 1.0))
+		var style: int = int(rec.get("style", 0))
+		var lit: float = float(rec.get("lit", 0.3))
+		var warm: float = float(rec.get("warm", 0.5))
+		var seed: float = float(rec.get("seed", _rng.randf()))
+		multimesh.set_instance_custom_data(i, Color(seed, float(style) / 3.0, lit, warm))
 
 	var inst := MultiMeshInstance3D.new()
 	inst.name = "Buildings"
@@ -364,16 +595,11 @@ func _build_shopfronts() -> void:
 	var xforms: Array[Transform3D] = []
 	var colors: Array[Color] = []
 	var mullions: Array[Transform3D] = []
-	var palette := [
-		Color(0.62, 0.44, 0.22),
-		Color(0.68, 0.56, 0.38),
-		Color(0.32, 0.55, 0.68),
-		Color(0.66, 0.30, 0.38),
-		Color(0.38, 0.66, 0.46),
-		Color(0.70, 0.42, 0.16),
-	]
+	var frames: Array[Transform3D] = []
 
 	for rec in _building_records:
+		if not bool(rec.get("ground", true)):
+			continue
 		var pos: Vector3 = rec["pos"]
 		var size: Vector3 = rec["size"]
 		var bx: float = pos.x
@@ -383,51 +609,80 @@ func _build_shopfronts() -> void:
 		var h: float = rec["height"]
 		if h < 5.0:
 			continue
-		var panel_y := 1.68
+		var district := str(rec.get("district", "residential"))
+		var palette: Array = CityPlan.params(district).get("shop", [Color(0.62, 0.44, 0.22)])
+		var shop_chance := 0.62
+		match district:
+			CityPlan.FINANCE:
+				shop_chance = 0.85
+			CityPlan.OLD_TOWN:
+				shop_chance = 0.80
+			CityPlan.INDUSTRIAL:
+				shop_chance = 0.35
+		var panel_y := 1.55
+		var panel_h := 2.0
 		# Ground-floor glazing only on the sides that face the surrounding street.
 		var side_x := signf(bx - cx)
 		var side_z := signf(bz - cz)
-		if not is_zero_approx(side_x) and _rng.randf() < 0.7:
+		if not is_zero_approx(side_x) and _rng.randf() < shop_chance:
 			var panel_w := size.z * _rng.randf_range(0.32, 0.52)
-			var px: float = bx + side_x * (size.x * 0.5 + 0.07)
-			var basis := Basis().scaled(Vector3(0.12, 2.3, panel_w))
+			var px: float = bx + side_x * (size.x * 0.5 + 0.10)
+			var basis := Basis().scaled(Vector3(0.10, panel_h, panel_w))
 			xforms.append(Transform3D(basis, Vector3(px, panel_y, bz)))
 			colors.append(palette[_rng.randi_range(0, palette.size() - 1)])
-			var n := maxi(1, int(panel_w / 1.8))
+			frames.append(Transform3D(
+				Basis().scaled(Vector3(0.10, panel_h + 0.28, panel_w + 0.34)),
+				Vector3(bx + side_x * (size.x * 0.5 + 0.05), panel_y + 0.06, bz)
+			))
+			frames.append(Transform3D(
+				Basis().scaled(Vector3(0.16, 0.32, panel_w + 0.38)),
+				Vector3(bx + side_x * (size.x * 0.5 + 0.08), 0.46, bz)
+			))
+			var n := maxi(2, int(panel_w / 1.6))
 			for k in n:
 				var offs := -panel_w * 0.5 + (float(k) + 0.5) * panel_w / float(n)
-				var mb := Basis().scaled(Vector3(0.16, 2.3, 0.09))
+				var mb := Basis().scaled(Vector3(0.16, panel_h, 0.08))
 				mullions.append(Transform3D(mb, Vector3(px + side_x * 0.05, panel_y, bz + offs)))
-		if not is_zero_approx(side_z) and _rng.randf() < 0.7:
+		if not is_zero_approx(side_z) and _rng.randf() < shop_chance:
 			var panel_w := size.x * _rng.randf_range(0.32, 0.52)
-			var pz: float = bz + side_z * (size.z * 0.5 + 0.07)
-			var basis := Basis().scaled(Vector3(panel_w, 2.3, 0.12))
+			var pz: float = bz + side_z * (size.z * 0.5 + 0.10)
+			var basis := Basis().scaled(Vector3(panel_w, panel_h, 0.10))
 			xforms.append(Transform3D(basis, Vector3(bx, panel_y, pz)))
 			colors.append(palette[_rng.randi_range(0, palette.size() - 1)])
-			var n := maxi(1, int(panel_w / 1.8))
+			frames.append(Transform3D(
+				Basis().scaled(Vector3(panel_w + 0.34, panel_h + 0.28, 0.10)),
+				Vector3(bx, panel_y + 0.06, bz + side_z * (size.z * 0.5 + 0.05))
+			))
+			frames.append(Transform3D(
+				Basis().scaled(Vector3(panel_w + 0.38, 0.32, 0.16)),
+				Vector3(bx, 0.46, bz + side_z * (size.z * 0.5 + 0.08))
+			))
+			var n := maxi(2, int(panel_w / 1.6))
 			for k in n:
 				var offs := -panel_w * 0.5 + (float(k) + 0.5) * panel_w / float(n)
-				var mb := Basis().scaled(Vector3(0.09, 2.3, 0.16))
+				var mb := Basis().scaled(Vector3(0.08, panel_h, 0.16))
 				mullions.append(Transform3D(mb, Vector3(bx + offs, panel_y, pz + side_z * 0.05)))
 
-	_add_multimesh("Shopfronts", box, MatLib.neon_material(0.42), xforms, false, colors)
+	_add_multimesh("Shopfronts", box, MatLib.neon_material(0.32), xforms, false, colors)
 	var frame_mat := MatLib.plastic(Color(0.035, 0.04, 0.048), 0.55)
+	_add_multimesh("ShopFrames", box, frame_mat, frames, false)
 	_add_multimesh("ShopMullions", box, frame_mat, mullions, false)
 
 
 func _build_neon_signs() -> void:
 	var signs: Array[Dictionary] = []
-	var neon_colors := [
-		Color(1.0, 0.18, 0.45),
-		Color(0.15, 0.75, 1.0),
-		Color(1.0, 0.55, 0.12),
-		Color(0.55, 0.35, 1.0),
-		Color(0.2, 1.0, 0.6),
-		Color(1.0, 0.7, 0.16),
-	]
 
 	for rec in _building_records:
-		if _rng.randf() > 0.9:
+		var district := str(rec.get("district", "residential"))
+		var neon_colors: Array = CityPlan.params(district).get("neon", [
+			Color(1.0, 0.18, 0.45), Color(0.15, 0.75, 1.0), Color(1.0, 0.55, 0.12),
+		])
+		var sign_chance := 0.9
+		if district == CityPlan.INDUSTRIAL:
+			sign_chance = 0.66
+		elif district == CityPlan.OLD_TOWN:
+			sign_chance = 0.84
+		if _rng.randf() > sign_chance:
 			continue
 		var pos: Vector3 = rec["pos"]
 		var size: Vector3 = rec["size"]
@@ -470,6 +725,10 @@ func _build_neon_signs() -> void:
 	for rec in _building_records:
 		if _rng.randf() > 0.8:
 			continue
+		var district := str(rec.get("district", "residential"))
+		var neon_colors: Array = CityPlan.params(district).get("neon", [
+			Color(1.0, 0.6, 0.2), Color(0.2, 0.8, 1.0), Color(0.4, 1.0, 0.6),
+		])
 		var pos: Vector3 = rec["pos"]
 		var size: Vector3 = rec["size"]
 		var color: Color = neon_colors[_rng.randi_range(0, neon_colors.size() - 1)]
@@ -840,10 +1099,12 @@ func _build_rain() -> void:
 # ---------------------------------------------------------------------------
 
 func _build_building_details() -> void:
-	var bands: Array[Transform3D] = []
+	var trim: Array[Transform3D] = []
 	var roof_units: Array[Transform3D] = []
 	var awnings: Array[Transform3D] = []
 	var awning_colors: Array[Color] = []
+	var bags: Array[Transform3D] = []
+	var bag_colors: Array[Color] = []
 	var awning_palette := [
 		Color(0.28, 0.06, 0.07),
 		Color(0.06, 0.16, 0.12),
@@ -856,17 +1117,31 @@ func _build_building_details() -> void:
 		var size: Vector3 = rec["size"]
 		var h: float = rec["height"]
 		var base_y := pos.y - size.y * 0.5
-		var floor_height := _rng.randf_range(2.9, 3.35)
-		var floors := int((h - 4.0) / floor_height)
-		for f in range(2, floors):
-			var y := base_y + f * floor_height
-			var s := Vector3(size.x + 0.16, 0.09, size.z + 0.16)
-			bands.append(Transform3D(Basis().scaled(s), Vector3(pos.x, y, pos.z)))
+		var is_ground: bool = bool(rec.get("ground", true))
 
-		bands.append(Transform3D(
-			Basis().scaled(Vector3(size.x + 0.34, 0.5, size.z + 0.34)),
-			Vector3(pos.x, base_y + h + 0.25, pos.z)
+		# Base plinth and a top cornice frame the facade. No horizontal bands
+		# cross the window grid any more: those were the black stripes.
+		if is_ground:
+			trim.append(Transform3D(
+				Basis().scaled(Vector3(size.x + 0.22, 0.55, size.z + 0.22)),
+				Vector3(pos.x, base_y + 0.275, pos.z)
+			))
+		trim.append(Transform3D(
+			Basis().scaled(Vector3(size.x + 0.30, 0.42, size.z + 0.30)),
+			Vector3(pos.x, base_y + h + 0.21, pos.z)
 		))
+
+		# Corner pilasters give the towers structure without cutting windows.
+		for sx in [-1.0, 1.0]:
+			for sz in [-1.0, 1.0]:
+				trim.append(Transform3D(
+					Basis().scaled(Vector3(0.22, h, 0.22)),
+					Vector3(
+						pos.x + sx * (size.x * 0.5 + 0.01),
+						pos.y,
+						pos.z + sz * (size.z * 0.5 + 0.01)
+					)
+				))
 
 		if h > 16.0 and _rng.randf() < 0.72:
 			for i in _rng.randi_range(1, 2):
@@ -884,8 +1159,15 @@ func _build_building_details() -> void:
 					Basis().scaled(Vector3(0.08, _rng.randf_range(1.5, 3.5), 0.08)),
 					Vector3(pos.x + _rng.randf_range(-1.0, 1.0), base_y + h + 1.7, pos.z)
 				))
+			# Some roofs get a water tank or a small hut.
+			if _rng.randf() < 0.28:
+				var tank_w := _rng.randf_range(1.2, 2.0)
+				roof_units.append(Transform3D(
+					Basis().scaled(Vector3(tank_w, 1.6, tank_w)),
+					Vector3(pos.x + _rng.randf_range(-2.0, 2.0), base_y + h + 0.8, pos.z + _rng.randf_range(-2.0, 2.0))
+				))
 
-		if h > 5.0 and _rng.randf() < 0.55:
+		if is_ground and h > 5.0 and _rng.randf() < 0.55:
 			var face := _pick_street_face(rec)
 			var y := _rng.randf_range(3.0, 3.8)
 			var depth := _rng.randf_range(1.2, 1.7)
@@ -908,9 +1190,38 @@ func _build_building_details() -> void:
 			awnings.append(Transform3D(Basis().scaled(sc), cen))
 			awning_colors.append(awning_palette[_rng.randi_range(0, awning_palette.size() - 1)])
 
+		# Deteriorated neighbourhoods get rubbish bags and grime.
+		if is_ground and CityPlan.wear_of(str(rec.get("district", "residential"))) > 0.55:
+			var face := _pick_street_face(rec)
+			for i in _rng.randi_range(1, 3):
+				var along := _rng.randf_range(-0.34, 0.34)
+				var out := _rng.randf_range(0.7, 1.6)
+				var bag_pos := Vector3.ZERO
+				match face:
+					0:
+						bag_pos = Vector3(pos.x - size.x * 0.5 - out, 0.38, pos.z + size.z * along)
+					1:
+						bag_pos = Vector3(pos.x + size.x * 0.5 + out, 0.38, pos.z + size.z * along)
+					2:
+						bag_pos = Vector3(pos.x + size.x * along, 0.38, pos.z - size.z * 0.5 - out)
+					_:
+						bag_pos = Vector3(pos.x + size.x * along, 0.38, pos.z + size.z * 0.5 + out)
+				var bs := _rng.randf_range(0.75, 1.25)
+				bags.append(Transform3D(Basis().scaled(Vector3(bs, bs * 0.82, bs)), bag_pos))
+				var bag_tint := _rng.randf_range(0.025, 0.09)
+				bag_colors.append(Color(bag_tint, bag_tint * 1.1, bag_tint * 0.9))
+
 	var box := BoxMesh.new()
 	box.size = Vector3.ONE
-	_add_multimesh("FacadeBands", box, MatLib.plastic(Color(0.24, 0.245, 0.26), 0.68), bands, false)
+	_add_multimesh("FacadeTrim", box, MatLib.plastic(Color(0.085, 0.09, 0.10), 0.7), trim, false)
+	var bag_mesh := SphereMesh.new()
+	bag_mesh.radius = 0.34
+	bag_mesh.height = 0.68
+	bag_mesh.radial_segments = 6
+	bag_mesh.rings = 4
+	var bag_mat := MatLib.plastic(Color(1, 1, 1), 0.9)
+	bag_mat.vertex_color_use_as_albedo = true
+	_add_multimesh("TrashBags", bag_mesh, bag_mat, bags, false, bag_colors)
 	_add_multimesh("RoofUnits", box, MatLib.plastic(Color(0.095, 0.10, 0.115), 0.55, 0.15), roof_units, true)
 	var awning_mat := MatLib.plastic(Color(1, 1, 1), 0.68)
 	awning_mat.vertex_color_use_as_albedo = true
